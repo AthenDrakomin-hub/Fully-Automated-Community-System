@@ -2,6 +2,8 @@ import { NavLink, Outlet } from "react-router-dom";
 import {
   LayoutDashboard,
   Users,
+  Globe2,
+  FileText,
   ScrollText,
   Zap,
 } from "lucide-react";
@@ -9,6 +11,8 @@ import {
 const NAV = [
   { to: "/dashboard", label: "总览看板", icon: LayoutDashboard },
   { to: "/accounts",  label: "账号矩阵", icon: Users },
+  { to: "/proxies",   label: "代理网络", icon: Globe2 },
+  { to: "/personas",  label: "人设配置", icon: FileText },
   { to: "/logs",      label: "实时日志", icon: ScrollText },
 ];
 

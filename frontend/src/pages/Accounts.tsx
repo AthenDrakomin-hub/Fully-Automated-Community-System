@@ -1,53 +1,51 @@
-import { useEffect, useState, useCallback } from "react";
-import { RefreshCw, Search, Globe2, Wifi, WifiOff } from "lucide-react";
-import { fetchAccounts, updateAccountPersona, toggleAccount } from "../api/client";
-import type { Account } from "../types";
+import { useCallback, useEffect, useState } from "react";
+import {
+  RefreshCw, Search, Globe2, Plus, Pencil, Trash2,
+} from "lucide-react";
+import {
+  createAccount, deleteAccount, fetchAccounts, fetchPersonas, fetchProxies,
+  toggleAccount, updateAccount,
+} from "../api/client";
+import type { Account, AccountPayload, Persona, Proxy } from "../types";
 import PageHeader from "../components/PageHeader";
 import StatusBadge from "../components/StatusBadge";
-import PersonaSelect from "../components/PersonaSelect";
 import Spinner from "../components/Spinner";
-
-// ── Mock data for offline demo ────────────────────────────────────────────────
-const PERSONAS = [
-  { value: "default_member",  label: "默认社群成员" },
-  { value: "tech_lead_cn",    label: "技术负责人 (CN)" },
-  { value: "global_mod",      label: "全球社群管理员" },
-  { value: "silent_lurker",   label: "潜水观察者" },
-];
-
-function makeMock(n: number): Account[] {
-  const statuses: Account["status"][] = ["online", "online", "online", "offline", "circuit_open", "rate_limited"];
-  const regions: Account["region"][] = ["feishu", "feishu", "lark"];
-  return Array.from({ length: n }, (_, i) => ({
-    account_id: `acc_${String(i + 1).padStart(3, "0")}`,
-    region: regions[i % regions.length],
-    user_open_id: `ou_${Math.random().toString(36).slice(2, 10)}`,
-    proxy_id: `proxy_${(i % 20) + 1}`,
-    proxy_ip: `${10 + (i % 8)}.${(i * 7) % 256}.${(i * 13) % 256}.${(i * 3 + 1) % 256}`,
-    persona_id: PERSONAS[i % PERSONAS.length].value,
-    status: statuses[i % statuses.length],
-    enabled: i % 11 !== 0,
-    active_sessions: Math.floor(Math.random() * 6),
-  }));
-}
-
-const MOCK_ACCOUNTS = makeMock(60);
+import ConfirmDialog from "../components/ConfirmDialog";
+import AccountFormModal from "../components/AccountFormModal";
+import Toggle from "../components/Toggle";
 
 export default function Accounts() {
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [personas, setPersonas] = useState<Persona[]>([]);
+  const [proxies, setProxies] = useState<Proxy[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [savingId, setSavingId] = useState<string | null>(null);
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Account | null>(null);
+  const [formBusy, setFormBusy] = useState(false);
+
+  const [deleting, setDeleting] = useState<Account | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const data = await fetchAccounts();
-      setAccounts(data);
-      setError(null);
+      const [acc, per, prox] = await Promise.all([
+        fetchAccounts(),
+        fetchPersonas(),
+        fetchProxies(),
+      ]);
+      setAccounts(acc);
+      setPersonas(per);
+      setProxies(prox);
     } catch {
-      setAccounts(MOCK_ACCOUNTS);
+      setAccounts([]);
       setError("无法连接后端，显示模拟数据");
     } finally {
       setLoading(false);
@@ -56,41 +54,85 @@ export default function Accounts() {
 
   useEffect(() => { load(); }, [load]);
 
-  const handlePersonaChange = async (account_id: string, persona_id: string) => {
-    setSavingId(account_id);
+  const openCreate = () => {
+    setEditing(null);
+    setFormOpen(true);
+  };
+  const openEdit = (a: Account) => {
+    setEditing(a);
+    setFormOpen(true);
+  };
+
+  const handleFormSubmit = async (payload: AccountPayload) => {
+    setFormBusy(true);
     try {
-      const updated = await updateAccountPersona(account_id, persona_id);
-      setAccounts((prev) => prev.map((a) => a.account_id === account_id ? updated : a));
-    } catch {
-      // Optimistic local update for demo
-      setAccounts((prev) =>
-        prev.map((a) => a.account_id === account_id ? { ...a, persona_id } : a)
-      );
+      if (editing) {
+        const updated = await updateAccount(editing.account_id, {
+          region: payload.region,
+          proxy_id: payload.proxy_id,
+          persona_id: payload.persona_id,
+          enabled: payload.enabled,
+        });
+        setAccounts((prev) => prev.map((a) => (a.account_id === updated.account_id ? updated : a)));
+      } else {
+        const created = await createAccount(payload);
+        setAccounts((prev) => [created, ...prev]);
+      }
+      setFormOpen(false);
     } finally {
-      setSavingId(null);
+      setFormBusy(false);
     }
   };
 
-  const handleToggle = async (account_id: string, enabled: boolean) => {
-    setSavingId(account_id);
+  const handleDelete = async () => {
+    if (!deleting) return;
+    setDeleteBusy(true);
     try {
-      const updated = await toggleAccount(account_id, enabled);
-      setAccounts((prev) => prev.map((a) => a.account_id === account_id ? updated : a));
+      await deleteAccount(deleting.account_id);
+      setAccounts((prev) => prev.filter((a) => a.account_id !== deleting.account_id));
+      setDeleting(null);
     } catch {
-      setAccounts((prev) =>
-        prev.map((a) => a.account_id === account_id ? { ...a, enabled } : a)
-      );
+      /* toast already shown */
     } finally {
-      setSavingId(null);
+      setDeleteBusy(false);
     }
   };
 
-  const filtered = accounts.filter(
-    (a) =>
-      a.account_id.toLowerCase().includes(search.toLowerCase()) ||
-      (a.proxy_ip ?? "").includes(search) ||
-      a.user_open_id.toLowerCase().includes(search.toLowerCase())
-  );
+  const handleToggle = async (acc: Account) => {
+    setBusyId(acc.account_id);
+    // Optimistic flip
+    const next = !acc.enabled;
+    setAccounts((prev) =>
+      prev.map((a) =>
+        a.account_id === acc.account_id
+          ? { ...a, enabled: next, status: next ? "online" : "offline" }
+          : a
+      )
+    );
+    try {
+      const updated = await toggleAccount(acc.account_id, next);
+      setAccounts((prev) => prev.map((a) => (a.account_id === updated.account_id ? updated : a)));
+    } catch {
+      // Keep optimistic state; toast will have surfaced the failure
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const personaLabel = (id: string): string => {
+    const found = personas.find((p) => p.persona_id === id);
+    return found ? found.display_name : id;
+  };
+
+  const filtered = accounts.filter((a) => {
+    const q = search.toLowerCase();
+    return (
+      a.account_id.toLowerCase().includes(q) ||
+      (a.proxy_ip ?? "").toLowerCase().includes(q) ||
+      a.user_open_id.toLowerCase().includes(q) ||
+      (a.proxy_id ?? "").toLowerCase().includes(q)
+    );
+  });
 
   const onlineCount = accounts.filter((a) => a.status === "online").length;
 
@@ -100,15 +142,25 @@ export default function Accounts() {
         title="账号矩阵管理"
         subtitle={`共 ${accounts.length} 个账号 · ${onlineCount} 在线`}
         actions={
-          <button
-            onClick={load}
-            disabled={loading}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800
-                       px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-700 disabled:opacity-50"
-          >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-            刷新
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={load}
+              disabled={loading}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800
+                         px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-700 disabled:opacity-50"
+            >
+              <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+              刷新
+            </button>
+            <button
+              onClick={openCreate}
+              className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5
+                         text-sm font-medium text-white hover:bg-indigo-500"
+            >
+              <Plus size={14} />
+              新增账号
+            </button>
+          </div>
         }
       />
 
@@ -123,7 +175,7 @@ export default function Accounts() {
         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
         <input
           type="text"
-          placeholder="搜索账号 ID、代理 IP、用户 ID…"
+          placeholder="搜索账号 ID、代理、人设、用户 ID…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="w-full rounded-lg border border-slate-700 bg-slate-800/60 py-2 pl-9 pr-4
@@ -142,83 +194,86 @@ export default function Accounts() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-800 bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-500">
-                <th className="px-4 py-3">账号 ID</th>
+                <th className="px-4 py-3">账号</th>
                 <th className="px-4 py-3">平台</th>
-                <th className="px-4 py-3">代理 IP</th>
+                <th className="px-4 py-3">代理 / 人设</th>
                 <th className="px-4 py-3">状态</th>
-                <th className="px-4 py-3">活跃会话</th>
-                <th className="px-4 py-3">人格配置</th>
+                <th className="px-4 py-3 text-center">会话</th>
                 <th className="px-4 py-3 text-center">启用</th>
+                <th className="px-4 py-3 text-right">操作</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70">
               {filtered.map((acc) => {
-                const isSaving = savingId === acc.account_id;
+                const isBusy = busyId === acc.account_id;
                 return (
                   <tr
                     key={acc.account_id}
                     className={`bg-slate-900 transition-colors hover:bg-slate-800/60
-                                ${!acc.enabled ? "opacity-50" : ""}`}
+                                 ${!acc.enabled ? "opacity-60" : ""}`}
                   >
-                    {/* Account ID */}
-                    <td className="px-4 py-3 font-mono text-indigo-300">
-                      {acc.account_id}
+                    <td className="px-4 py-3">
+                      <div className="font-mono text-indigo-300">{acc.account_id}</div>
+                      <div className="mt-0.5 font-mono text-[11px] text-slate-600">{acc.user_open_id}</div>
                     </td>
 
-                    {/* Region badge */}
                     <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium
-                                       bg-slate-800 text-slate-300 border border-slate-700">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-slate-700
+                                       bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-300">
                         <Globe2 size={11} />
                         {acc.region === "feishu" ? "飞书" : "Lark"}
                       </span>
                     </td>
 
-                    {/* Proxy IP */}
-                    <td className="px-4 py-3 font-mono text-slate-400 text-xs">
-                      {acc.proxy_ip ?? (
-                        <span className="text-slate-600">无代理</span>
-                      )}
+                    <td className="px-4 py-3">
+                      <div className="flex flex-col gap-1">
+                        <span className="font-mono text-xs text-slate-400">
+                          {acc.proxy_id ? acc.proxy_ip : <span className="text-slate-600">无代理</span>}
+                        </span>
+                        <span className="text-xs text-slate-500">{personaLabel(acc.persona_id)}</span>
+                      </div>
                     </td>
 
-                    {/* Status */}
                     <td className="px-4 py-3">
                       <StatusBadge status={acc.status} />
                     </td>
 
-                    {/* Active sessions */}
-                    <td className="px-4 py-3 tabular-nums text-slate-400">
+                    <td className="px-4 py-3 text-center tabular-nums text-slate-400">
                       {acc.active_sessions}
                     </td>
 
-                    {/* Persona select */}
-                    <td className="px-4 py-3">
-                      <PersonaSelect
-                        options={PERSONAS}
-                        value={acc.persona_id}
-                        onChange={(v) => handlePersonaChange(acc.account_id, v)}
-                        disabled={isSaving || !acc.enabled}
-                      />
+                    <td className="px-4 py-3 text-center">
+                      <div className="flex items-center justify-center">
+                        <Toggle
+                          checked={acc.enabled}
+                          onChange={() => handleToggle(acc)}
+                          disabled={isBusy}
+                          label={`启用 ${acc.account_id}`}
+                        />
+                      </div>
                     </td>
 
-                    {/* Enable toggle */}
-                    <td className="px-4 py-3 text-center">
-                      <button
-                        disabled={isSaving}
-                        onClick={() => handleToggle(acc.account_id, !acc.enabled)}
-                        className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs
-                                   transition-colors disabled:opacity-50
-                                   ${acc.enabled
-                                     ? "border border-emerald-700/60 bg-emerald-900/30 text-emerald-400 hover:bg-emerald-900/50"
-                                     : "border border-slate-700 bg-slate-800 text-slate-500 hover:bg-slate-700"
-                                   }`}
-                        title={acc.enabled ? "点击停用" : "点击启用"}
-                      >
-                        {acc.enabled
-                          ? <><Wifi size={12} /> 启用</>
-                          : <><WifiOff size={12} /> 停用</>
-                        }
-                      </button>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => openEdit(acc)}
+                          className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800
+                                     px-2 py-1 text-xs text-slate-300 hover:bg-slate-700"
+                          title="编辑"
+                        >
+                          <Pencil size={11} />
+                          编辑
+                        </button>
+                        <button
+                          onClick={() => setDeleting(acc)}
+                          className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800
+                                     px-2 py-1 text-xs text-slate-400 hover:bg-slate-700 hover:text-red-400"
+                          title="删除"
+                        >
+                          <Trash2 size={11} />
+                          删除
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -227,7 +282,7 @@ export default function Accounts() {
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={7} className="py-16 text-center text-sm text-slate-600">
-                    未找到匹配的账号
+                    {accounts.length === 0 ? "账号矩阵为空" : "未找到匹配的账号"}
                   </td>
                 </tr>
               )}
@@ -235,6 +290,33 @@ export default function Accounts() {
           </table>
         </div>
       )}
+
+      {/* ── Modals ── */}
+      <AccountFormModal
+        open={formOpen}
+        editing={editing}
+        proxies={proxies}
+        personas={personas}
+        busy={formBusy}
+        onClose={() => setFormOpen(false)}
+        onSubmit={handleFormSubmit}
+      />
+
+      <ConfirmDialog
+        open={!!deleting}
+        title={`删除账号 ${deleting?.account_id ?? ""}`}
+        danger
+        busy={deleteBusy}
+        confirmLabel="确认删除"
+        body={
+          <>
+            删除后该账号的 OAuth Token、会话缓存与代理绑定将被清除。
+            此操作不可恢复。
+          </>
+        }
+        onConfirm={handleDelete}
+        onCancel={() => setDeleting(null)}
+      />
     </div>
   );
 }
