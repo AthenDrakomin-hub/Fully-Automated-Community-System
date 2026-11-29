@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "feishu-lark-matrix"
+version = "0.1.0"
+description = "Anti-risk multi-account Feishu & Lark agent community matrix built on pure Python asyncio and Google Antigravity SDK."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "aiohttp>=3.9.0",
+    "aiohttp-socks>=0.8.4",
+    "websockets>=12.0",
+    "pydantic>=2.6.0",
+    "pyyaml>=6.0.1",
+    "google-antigravity>=0.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+]
+
+[project.scripts]
+matrix-daemon = "matrix.main:cli_entry"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+asyncio_mode = "auto"

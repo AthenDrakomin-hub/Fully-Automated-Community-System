@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+.venv/
+venv/
+
+# Frontend dependencies
+frontend/node_modules/
+
+# Secrets & local runtime configs
+.env
+config/accounts.yaml
+config/proxies.yaml
+
+# Isolated per-account profiles (OAuth tokens, conversation saves, artifacts)
+profiles/
+*.log

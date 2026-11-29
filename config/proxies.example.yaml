@@ -1,0 +1,20 @@
+proxies:
+  - proxy_id: "proxy_cn_sh_01"
+    scheme: "http"                    # http | https | socks5
+    host: "127.0.0.1"
+    port: 7890
+    username: "user-session-cn_ops_001"
+    password: "proxy_password"
+    sticky_session_id: "cn_ops_001"
+    region: "feishu"
+    country_code: "CN"
+
+  - proxy_id: "proxy_us_sg_01"
+    scheme: "http"
+    host: "127.0.0.1"
+    port: 7891
+    username: "user-session-global_mod_001"
+    password: "proxy_password"
+    sticky_session_id: "global_mod_001"
+    region: "lark"
+    country_code: "US"

@@ -1,0 +1,16 @@
+persona_id: "default_member"
+display_name: "默认真实社群成员"
+active_hours:
+  start_hour: 9
+  end_hour: 23
+humanize:
+  min_delay_sec: 1.0
+  max_delay_sec: 3.0
+  reply_probability: 0.85
+rate_limit:
+  per_minute_max: 3
+  per_hour_max: 25
+  per_day_max: 120
+  chat_cooldown_sec: 8.0
+  circuit_breaker_failures: 3
+  circuit_breaker_cooldown_sec: 600.0

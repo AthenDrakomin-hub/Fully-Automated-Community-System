@@ -1,0 +1,22 @@
+accounts:
+  - account_id: "cn_ops_001"
+    region: "feishu"                  # feishu -> open.feishu.cn | lark -> open.larksuite.com
+    app_id: "cli_a1b2c3d4e5f60001"
+    app_secret: "your_app_secret_cn"
+    user_open_id: "ou_cn_example_001"
+    proxy_id: "proxy_cn_sh_01"
+    persona_id: "default_member"
+    timezone: "Asia/Shanghai"
+    locale: "zh-CN"
+    enabled: true
+
+  - account_id: "global_mod_001"
+    region: "lark"
+    app_id: "cli_a1b2c3d4e5f60002"
+    app_secret: "your_app_secret_global"
+    user_open_id: "ou_lark_example_001"
+    proxy_id: "proxy_us_sg_01"
+    persona_id: "default_member"
+    timezone: "America/Los_Angeles"
+    locale: "en-US"
+    enabled: true
