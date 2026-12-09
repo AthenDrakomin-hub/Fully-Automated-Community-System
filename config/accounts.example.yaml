@@ -9,6 +9,10 @@ accounts:
     timezone: "Asia/Shanghai"
     locale: "zh-CN"
     enabled: true
+    # ── 分层与生命周期（决定「今天能不能发、能发几条」）──────────────
+    tier: "core"                      # core=主力发言 / main=铺量隔天 / longtail=只互动不发言
+    onboarded_at: ""                  # 填 YYYY-MM-DD 则进入 7 天养号期（5 条/天、间隔≥90s、禁链接）
+    app_ref: ""                       # 复用同一自建应用时填 app_id；留空用本账号 app_id
 
   - account_id: "global_mod_001"
     region: "lark"
@@ -20,3 +24,6 @@ accounts:
     timezone: "America/Los_Angeles"
     locale: "en-US"
     enabled: true
+    tier: "main"
+    onboarded_at: ""
+    app_ref: ""

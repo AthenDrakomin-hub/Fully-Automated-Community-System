@@ -1,4 +1,4 @@
-"""Native directory & configuration isolation mirroring LARKSUITE_CLI_CONFIG_DIR."""
+﻿"""Native directory & configuration isolation mirroring LARKSUITE_CLI_CONFIG_DIR."""
 
 from __future__ import annotations
 
@@ -108,6 +108,9 @@ class ConfigManager:
                     timezone=str(item.get("timezone", "Asia/Shanghai")),
                     locale=str(item.get("locale", "zh-CN")),
                     enabled=bool(item.get("enabled", True)),
+                    tier=str(item.get("tier", "main")).lower(),
+                    onboarded_at=str(item.get("onboarded_at", "")),
+                    app_ref=str(item.get("app_ref", "")),
                 )
             )
         return accounts

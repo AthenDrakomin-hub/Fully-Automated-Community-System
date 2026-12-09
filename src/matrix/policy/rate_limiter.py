@@ -85,6 +85,57 @@ class RateLimiter:
         self._last_chat_hit[(account_id, chat_id)] = now
         return RateLimitDecision(allowed=True)
 
+    def check_only(
+        self,
+        account_id: str,
+        chat_id: str,
+        policy: RateLimitPolicy,
+    ) -> RateLimitDecision:
+        """只判不扣。供 SDK hook 预检使用，真正扣减由 MessageGateway 统一完成。"""
+        now = self._now()
+
+        open_until = self._circuit_open_until.get(account_id, 0.0)
+        if now < open_until:
+            return RateLimitDecision(
+                allowed=False,
+                reason="circuit_breaker_open",
+                retry_after_sec=open_until - now,
+            )
+
+        last_chat = self._last_chat_hit.get((account_id, chat_id))
+        if last_chat is not None and (now - last_chat) < policy.chat_cooldown_sec:
+            return RateLimitDecision(
+                allowed=False,
+                reason="chat_cooldown",
+                retry_after_sec=policy.chat_cooldown_sec - (now - last_chat),
+            )
+
+        min_q = self._prune(self._minute_hits.setdefault(account_id, deque()), now, 60.0)
+        if len(min_q) >= policy.per_minute_max:
+            return RateLimitDecision(
+                allowed=False,
+                reason="per_minute_limit",
+                retry_after_sec=60.0 - (now - min_q[0]),
+            )
+
+        hour_q = self._prune(self._hour_hits.setdefault(account_id, deque()), now, 3600.0)
+        if len(hour_q) >= policy.per_hour_max:
+            return RateLimitDecision(
+                allowed=False,
+                reason="per_hour_limit",
+                retry_after_sec=3600.0 - (now - hour_q[0]),
+            )
+
+        day_q = self._prune(self._day_hits.setdefault(account_id, deque()), now, 86400.0)
+        if len(day_q) >= policy.per_day_max:
+            return RateLimitDecision(
+                allowed=False,
+                reason="per_day_limit",
+                retry_after_sec=86400.0 - (now - day_q[0]),
+            )
+
+        return RateLimitDecision(allowed=True)
+
     def record_success(self, account_id: str) -> None:
         self._consecutive_failures[account_id] = 0
         self._circuit_open_until.pop(account_id, None)

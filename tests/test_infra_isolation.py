@@ -68,8 +68,15 @@ class InfraIsolationTests(unittest.IsolatedAsyncioTestCase):
             p_cn = cfg.get_profile_paths("cn_01")
             p_us = cfg.get_profile_paths("us_01")
             self.assertNotEqual(p_cn.root_dir, p_us.root_dir)
-            self.assertTrue(p_cn.oauth_token_file.exists())
-            self.assertTrue(p_us.oauth_token_file.exists())
+
+            def _token_file_exists(p) -> bool:
+                # Windows 上落 DPAPI 密文，其余平台落明文
+                return p.oauth_token_file.exists() or p.oauth_token_file.with_suffix(
+                    ".json.enc"
+                ).exists()
+
+            self.assertTrue(_token_file_exists(p_cn))
+            self.assertTrue(_token_file_exists(p_us))
 
     def test_sticky_proxy_enforces_one_to_one_and_region_match(self) -> None:
         proxy_cn = ProxySpec(

@@ -32,7 +32,8 @@ def build_anti_risk_hook(
 
         args = getattr(data, "arguments", {}) or {}
         chat_id = str(args.get("chat_id", "default_chat"))
-        decision = rate_limiter.check_and_consume(
+        # 只判不扣：配额由 MessageGateway 统一扣减，避免一条消息扣两次
+        decision = rate_limiter.check_only(
             account.account_id, chat_id, persona.rate_limit
         )
         if not decision.allowed:

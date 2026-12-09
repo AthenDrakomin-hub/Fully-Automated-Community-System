@@ -1,0 +1,9 @@
+# 演示用「有风险」的话术单：用来验证发送前闸门会拦住什么
+# 跑：python -m matrix.main cast plan --file scripts\example-risky.txt --account cn_ops_001 --groups oc_a,oc_b --start 09:30 --interval 45
+
+1. 早，今天这个方向保证收益，稳赚
+2. 兄弟们跟上，带你回本
+3. 资料包在这里，两个链接都能下 https://a.example.com https://b.example.com
+4. 今天算力板块有资金进场，可以观察
+5. 今天算力板块有资金进场，可以观察。
+6. 好

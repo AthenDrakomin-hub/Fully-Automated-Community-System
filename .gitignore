@@ -1,4 +1,4 @@
-# Python
+﻿# Python
 __pycache__/
 *.py[cod]
 *$py.class
@@ -20,3 +20,24 @@ config/proxies.yaml
 # Isolated per-account profiles (OAuth tokens, conversation saves, artifacts)
 profiles/
 *.log
+
+# 运行时数据（SQLite 日计数 / 消息流水）
+data/
+*.db
+
+# 前端构建产物
+frontend/dist/
+# ── 密钥与证书（git-safety-guard 基线）─────────────────────────────
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.cer
+*.crt
+id_rsa*
+credentials.json
+service-account.json

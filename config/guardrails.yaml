@@ -1,0 +1,20 @@
+# 发送前闸门规则。改这里即时生效，不需要改代码。
+# blocker 会直接拦下整批；warning 只提示。
+
+banned_patterns:
+  - 保证收益
+  - 稳赚
+  - 包赚
+  - 内幕
+  - 带你回本
+  - 零风险
+  - 必涨
+  - 稳赚不赔
+
+max_length: 800
+min_length: 4
+max_links_per_message: 1
+max_emoji_per_message: 8
+
+# 同批话术两两相似度超过这个值就提示改写
+similarity_alert: 0.85

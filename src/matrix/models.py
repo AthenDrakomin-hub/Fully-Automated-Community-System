@@ -63,6 +63,10 @@ class AccountSpec:
     timezone: str = "Asia/Shanghai"
     locale: str = "zh-CN"
     enabled: bool = True
+    # 分层与生命周期：决定这个号"能发多少、能不能发"
+    tier: str = "main"  # core | main | longtail
+    onboarded_at: str = ""  # ISO 日期，用于养号期判定；空表示老号，不受养号限制
+    app_ref: str = ""  # 复用同一自建应用时填 app_id，空则用本账号 app_id
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,17 +1,21 @@
-"""Pure Python User OAuth TokenManager isolated per profiles/account_{id}/."""
+﻿"""Pure Python User OAuth TokenManager isolated per profiles/account_{id}/."""
 
 from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 from typing import Awaitable, Callable
 
 import aiohttp
 
+from matrix.infra import secret_store
 from matrix.infra.config_manager import ConfigManager
 from matrix.infra.proxy_pool import StickyProxyPool
 from matrix.models import AccountSpec, OAuthTokenRecord
+
+logger = logging.getLogger(__name__)
 
 RefreshCallable = Callable[[AccountSpec, OAuthTokenRecord], Awaitable[OAuthTokenRecord]]
 
@@ -42,7 +46,7 @@ class TokenManager:
         return lock
 
     def save_token(self, account_id: str, token: OAuthTokenRecord) -> None:
-        """Persist token strictly inside profiles/account_{id}/oauth_token.json."""
+        """持久化到 profiles/account_{id}/，Windows 上用 DPAPI 加密。"""
         paths = self._config.get_profile_paths(account_id)
         payload = {
             "access_token": token.access_token,
@@ -53,17 +57,47 @@ class TokenManager:
             "scope": token.scope,
             "updated_at": token.updated_at,
         }
+        raw = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+        sealed = secret_store.protect(raw) if secret_store.available() else None
+        if sealed is not None:
+            enc_path = paths.oauth_token_file.with_suffix(".json.enc")
+            tmp = enc_path.with_suffix(".enc.tmp")
+            tmp.write_bytes(sealed)
+            tmp.replace(enc_path)
+            paths.oauth_token_file.unlink(missing_ok=True)
+            return
+
+        # 非 Windows 或 DPAPI 不可用：退回明文，并明确告警
+        logger.warning(
+            "DPAPI 不可用，账号 %s 的 token 以明文落盘：%s",
+            account_id,
+            paths.oauth_token_file,
+        )
         tmp = paths.oauth_token_file.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
         tmp.replace(paths.oauth_token_file)
 
     def load_token(self, account_id: str) -> OAuthTokenRecord | None:
-        """Load token from profiles/account_{id}/oauth_token.json."""
+        """读取 token：优先密文，回退旧明文（读取后自动迁移为密文）。"""
         paths = self._config.get_profile_paths(account_id)
-        if not paths.oauth_token_file.exists():
+        enc_path = paths.oauth_token_file.with_suffix(".json.enc")
+
+        data: dict | None = None
+        if enc_path.exists():
+            raw = secret_store.unprotect(enc_path.read_bytes())
+            if raw is None:
+                raise TokenError(
+                    f"账号 '{account_id}' 的 token 密文无法解密（可能换了机器或用户）"
+                )
+            data = json.loads(raw.decode("utf-8"))
+        elif paths.oauth_token_file.exists():
+            data = json.loads(paths.oauth_token_file.read_text(encoding="utf-8"))
+        if data is None:
             return None
-        data = json.loads(paths.oauth_token_file.read_text(encoding="utf-8"))
-        return OAuthTokenRecord(
+
+        record = OAuthTokenRecord(
             access_token=str(data["access_token"]),
             refresh_token=str(data["refresh_token"]),
             expires_at_epoch=float(data["expires_at_epoch"]),
@@ -72,6 +106,10 @@ class TokenManager:
             scope=str(data.get("scope", "")),
             updated_at=str(data.get("updated_at", "")),
         )
+        # 老明文文件：读到就升级成密文
+        if paths.oauth_token_file.exists() and secret_store.available():
+            self.save_token(account_id, record)
+        return record
 
     async def get_valid_access_token(
         self,
