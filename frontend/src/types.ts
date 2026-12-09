@@ -17,6 +17,8 @@ export interface Proxy {
   // Denormalized: account_id values that currently reference this proxy.
   bound_accounts: string[];
   last_checked_at: string | null; // ISO or null when never checked
+  last_check_ok: boolean | null; // 最近一次 DNS/TCP 拨测结果
+  last_check_latency_ms: number | null;
 }
 
 export interface Persona {

@@ -3,8 +3,9 @@ import {
   Plus, RefreshCw, Pencil, Trash2, Link2, Activity, Globe2, ShieldCheck,
 } from "lucide-react";
 import {
-  checkProxy, createProxy, deleteProxy, fetchProxies, updateProxy,
+  checkProxy, createProxy, deleteProxy, fetchProxies, reportError, updateProxy,
 } from "../api/client";
+import { toast } from "sonner";
 import type { Proxy, ProxyPayload } from "../types";
 import PageHeader from "../components/PageHeader";
 import Spinner from "../components/Spinner";
@@ -12,9 +13,9 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import ProxyFormModal from "../components/ProxyFormModal";
 
 const schemeBadge: Record<Proxy["scheme"], string> = {
-  http: "bg-sky-900/40 text-sky-400 border-sky-800/50",
-  https: "bg-violet-900/40 text-violet-400 border-violet-800/50",
-  socks5: "bg-amber-900/40 text-amber-400 border-amber-800/50",
+  http: "bg-info/40 text-info border-info/50",
+  https: "bg-primary/40 text-primary border-primary/50",
+  socks5: "bg-warning/40 text-warning border-warning/50",
 };
 
 export default function Proxies() {
@@ -33,11 +34,11 @@ export default function Proxies() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       setProxies(await fetchProxies());
-    } catch {
-      setError("无法连接后端，显示模拟数据");
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '代理列表加载失败');
     } finally {
       setLoading(false);
     }
@@ -60,11 +61,15 @@ export default function Proxies() {
       if (editing) {
         const updated = await updateProxy(editing.proxy_id, payload);
         setProxies((prev) => prev.map((p) => (p.proxy_id === updated.proxy_id ? updated : p)));
+        toast.success(`已保存 ${updated.proxy_id}`);
       } else {
         const created = await createProxy(payload);
         setProxies((prev) => [created, ...prev]);
+        toast.success(`已新增代理 ${created.proxy_id}`);
       }
       setFormOpen(false);
+    } catch (err) {
+      reportError(err);
     } finally {
       setFormBusy(false);
     }
@@ -76,9 +81,10 @@ export default function Proxies() {
     try {
       await deleteProxy(deleting.proxy_id);
       setProxies((prev) => prev.filter((p) => p.proxy_id !== deleting.proxy_id));
+      toast.success(`已删除代理 ${deleting.proxy_id}`);
       setDeleting(null);
-    } catch {
-      // mock layer already surfaced a toast
+    } catch (err) {
+      reportError(err);
     } finally {
       setDeleteBusy(false);
     }
@@ -89,8 +95,13 @@ export default function Proxies() {
     try {
       const updated = await checkProxy(id);
       setProxies((prev) => prev.map((p) => (p.proxy_id === id ? updated : p)));
-    } catch {
-      /* toast already shown */
+      if (updated.last_check_ok) {
+        toast.success(`${id} 拨测通过（${updated.last_check_latency_ms ?? 0}ms）`);
+      } else {
+        toast.error(`${id} 拨测失败：无法连接 ${updated.host}:${updated.port}`);
+      }
+    } catch (err) {
+      reportError(err);
     } finally {
       setChecking(null);
     }
@@ -108,16 +119,16 @@ export default function Proxies() {
             <button
               onClick={load}
               disabled={loading}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800
-                         px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-700 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg border border-border bg-secondary
+                         px-3 py-1.5 text-sm text-foreground/85 hover:bg-muted disabled:opacity-50"
             >
               <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
               刷新
             </button>
             <button
               onClick={openCreate}
-              className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5
-                         text-sm font-medium text-white hover:bg-indigo-500"
+              className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5
+                         text-sm font-medium text-primary-foreground hover:bg-primary"
             >
               <Plus size={14} />
               新增代理
@@ -127,8 +138,8 @@ export default function Proxies() {
       />
 
       {error && (
-        <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-800/50
-                        bg-amber-900/20 px-4 py-3 text-sm text-amber-400">
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-warning/50
+                        bg-warning/20 px-4 py-3 text-sm text-warning">
           <ShieldCheck size={15} />
           {error}
         </div>
@@ -145,25 +156,25 @@ export default function Proxies() {
             return (
               <div
                 key={p.proxy_id}
-                className="rounded-xl border border-slate-800 bg-slate-900 p-5"
+                className="rounded-xl border border-border bg-card p-5"
               >
                 {/* Header */}
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="rounded-lg bg-slate-800 p-2 text-indigo-400">
+                    <div className="rounded-lg bg-secondary p-2 text-primary">
                       <Globe2 size={16} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-sm text-slate-100">{p.proxy_id}</span>
-                        <span className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${schemeBadge[p.scheme]}`}>
+                        <span className="font-mono text-sm text-foreground">{p.proxy_id}</span>
+                        <span className={`rounded-md border px-1.5 py-0.5 text-xs font-semibold uppercase ${schemeBadge[p.scheme]}`}>
                           {p.scheme}
                         </span>
-                        <span className="rounded-md bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
+                        <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs text-muted-foreground">
                           {p.country_code || "—"}
                         </span>
                       </div>
-                      <p className="mt-0.5 font-mono text-xs text-slate-500">
+                      <p className="mt-0.5 font-mono text-xs text-muted-foreground">
                         {p.host}:{p.port}
                         {p.username ? ` · ${p.username}` : " · 免认证"}
                       </p>
@@ -174,8 +185,8 @@ export default function Proxies() {
                     <button
                       onClick={() => handleCheck(p.proxy_id)}
                       disabled={isBusy}
-                      className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-1
-                                 text-xs text-slate-300 hover:bg-slate-700 disabled:opacity-50"
+                      className="flex items-center gap-1 rounded-md border border-border bg-secondary px-2 py-1
+                                 text-xs text-foreground/85 hover:bg-muted disabled:opacity-50"
                       title="测试连通性"
                     >
                       <Activity size={12} className={isBusy ? "animate-spin" : ""} />
@@ -183,16 +194,16 @@ export default function Proxies() {
                     </button>
                     <button
                       onClick={() => openEdit(p)}
-                      className="rounded-md border border-slate-700 bg-slate-800 p-1.5
-                                 text-slate-300 hover:bg-slate-700"
+                      className="rounded-md border border-border bg-secondary p-1.5
+                                 text-foreground/85 hover:bg-muted"
                       title="编辑"
                     >
                       <Pencil size={13} />
                     </button>
                     <button
                       onClick={() => setDeleting(p)}
-                      className="rounded-md border border-slate-700 bg-slate-800 p-1.5
-                                 text-slate-400 hover:bg-slate-700 hover:text-red-400"
+                      className="rounded-md border border-border bg-secondary p-1.5
+                                 text-muted-foreground hover:bg-muted hover:text-destructive"
                       title="删除"
                     >
                       <Trash2 size={13} />
@@ -201,11 +212,11 @@ export default function Proxies() {
                 </div>
 
                 {/* Bound accounts */}
-                <div className="mt-4 border-t border-slate-800 pt-4">
-                  <div className="mb-2 flex items-center gap-1.5 text-xs text-slate-500">
+                <div className="mt-4 border-t border-border pt-4">
+                  <div className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Link2 size={12} />
                     绑定账号
-                    <span className="rounded-full bg-slate-800 px-1.5 text-[10px] text-slate-400">
+                    <span className="rounded-full bg-secondary px-1.5 text-xs text-muted-foreground">
                       {p.bound_accounts.length}
                     </span>
                   </div>
@@ -214,20 +225,20 @@ export default function Proxies() {
                       {p.bound_accounts.map((a) => (
                         <span
                           key={a}
-                          className="rounded-md border border-slate-700 bg-slate-800/60 px-2 py-0.5
-                                     font-mono text-xs text-indigo-300"
+                          className="rounded-md border border-border bg-secondary/60 px-2 py-0.5
+                                     font-mono text-xs text-primary"
                         >
                           {a}
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-600">暂无账号绑定此代理</p>
+                    <p className="text-xs text-muted-foreground/70">暂无账号绑定此代理</p>
                   )}
                 </div>
 
                 {p.last_checked_at && (
-                  <p className="mt-3 text-[11px] text-slate-600">
+                  <p className="mt-3 text-xs text-muted-foreground/70">
                     最近测试：{new Date(p.last_checked_at).toLocaleString("zh-CN", { hour12: false })}
                   </p>
                 )}
@@ -236,7 +247,7 @@ export default function Proxies() {
           })}
 
           {proxies.length === 0 && !loading && (
-            <div className="col-span-full py-16 text-center text-sm text-slate-600">
+            <div className="col-span-full py-16 text-center text-sm text-muted-foreground/70">
               代理池为空，点击上方「新增代理」添加第一条规则
             </div>
           )}
@@ -261,7 +272,7 @@ export default function Proxies() {
         body={
           deleting && deleting.bound_accounts.length > 0 ? (
             <span>
-              该代理仍被 <b className="text-slate-200">{deleting.bound_accounts.length}</b> 个账号绑定
+              该代理仍被 <b className="text-foreground">{deleting.bound_accounts.length}</b> 个账号绑定
               （{deleting.bound_accounts.join("、")}）。删除后这些账号将变为直连出网。
             </span>
           ) : (

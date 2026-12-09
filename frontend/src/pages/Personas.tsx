@@ -3,8 +3,9 @@ import {
   Plus, RefreshCw, Trash2, Save, Users, FileText, Loader2, ShieldCheck,
 } from "lucide-react";
 import {
-  createPersona, deletePersona, fetchPersonas, updatePersona,
+  createPersona, deletePersona, fetchPersonas, reportError, updatePersona,
 } from "../api/client";
+import { toast } from "sonner";
 import type { Persona } from "../types";
 import PageHeader from "../components/PageHeader";
 import Spinner from "../components/Spinner";
@@ -42,15 +43,15 @@ export default function Personas() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const data = await fetchPersonas();
       setPersonas(data);
+      setError(null);
       if (data.length > 0) {
         setSelectedId((cur) => (cur && data.some((d) => d.persona_id === cur) ? cur : data[0].persona_id));
       }
-    } catch {
-      setError("无法连接后端，显示模拟数据");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "人设列表加载失败");
     } finally {
       setLoading(false);
     }
@@ -97,6 +98,9 @@ export default function Personas() {
       setSelectedId(id);
       setDraft({ ...created });
       setDirty(false);
+      toast.success(`已新增人设 ${created.persona_id}`);
+    } catch (err) {
+      reportError(err);
     } finally {
       setCreateBusy(false);
     }
@@ -117,6 +121,9 @@ export default function Personas() {
       });
       setPersonas((prev) => prev.map((p) => (p.persona_id === updated.persona_id ? updated : p)));
       setDirty(false);
+      toast.success(`已保存人设 ${updated.display_name}`);
+    } catch (err) {
+      reportError(err);
     } finally {
       setSaving(false);
     }
@@ -129,9 +136,10 @@ export default function Personas() {
       await deletePersona(deleting.persona_id);
       setPersonas((prev) => prev.filter((p) => p.persona_id !== deleting.persona_id));
       if (selectedId === deleting.persona_id) setSelectedId(null);
+      toast.success(`已删除人设 ${deleting.persona_id}`);
       setDeleting(null);
-    } catch {
-      /* toast already shown */
+    } catch (err) {
+      reportError(err);
     } finally {
       setDeleteBusy(false);
     }
@@ -154,16 +162,16 @@ export default function Personas() {
             <button
               onClick={load}
               disabled={loading}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800
-                         px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-700 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg border border-border bg-secondary
+                         px-3 py-1.5 text-sm text-foreground/85 hover:bg-muted disabled:opacity-50"
             >
               <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
               刷新
             </button>
             <button
               onClick={() => setCreating(true)}
-              className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5
-                         text-sm font-medium text-white hover:bg-indigo-500"
+              className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5
+                         text-sm font-medium text-primary-foreground hover:bg-primary"
             >
               <Plus size={14} />
               新建人设
@@ -173,8 +181,8 @@ export default function Personas() {
       />
 
       {error && (
-        <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-800/50
-                        bg-amber-900/20 px-4 py-3 text-sm text-amber-400">
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-warning/50
+                        bg-warning/20 px-4 py-3 text-sm text-warning">
           <ShieldCheck size={15} />
           {error}
         </div>
@@ -182,8 +190,8 @@ export default function Personas() {
 
       <div className="mt-2 grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr] flex-1 min-h-0">
         {/* ── Left: persona list ── */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900 flex flex-col min-h-[300px]">
-          <div className="border-b border-slate-800 px-4 py-3 text-xs font-medium uppercase tracking-wide text-slate-500">
+        <div className="rounded-xl border border-border bg-card flex flex-col min-h-[300px]">
+          <div className="border-b border-border px-4 py-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             人设列表
           </div>
           <div className="flex-1 overflow-y-auto p-2 space-y-1">
@@ -202,26 +210,26 @@ export default function Personas() {
                   className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left
                                transition-colors
                                ${active
-                                 ? "border-indigo-700/60 bg-indigo-900/20"
-                                 : "border-transparent hover:bg-slate-800/60"}`}
+                                 ? "border-primary/60 bg-primary/20"
+                                 : "border-transparent hover:bg-secondary/60"}`}
                 >
-                  <FileText size={14} className={active ? "text-indigo-400" : "text-slate-500"} />
+                  <FileText size={14} className={active ? "text-primary" : "text-muted-foreground"} />
                   <div className="min-w-0 flex-1">
-                    <p className={`truncate text-sm ${active ? "text-slate-100" : "text-slate-300"}`}>
+                    <p className={`truncate text-sm ${active ? "text-foreground" : "text-foreground/85"}`}>
                       {p.display_name}
                     </p>
-                    <p className="truncate font-mono text-[11px] text-slate-600">{p.persona_id}</p>
+                    <p className="truncate font-mono text-xs text-muted-foreground/70">{p.persona_id}</p>
                   </div>
                   {dirty && active && (
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" title="未保存" />
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" title="未保存" />
                   )}
                 </button>
               );
             })}
           </div>
           {creating && (
-            <div className="border-t border-slate-800 p-3">
-              <div className="flex items-center gap-2 rounded-lg bg-slate-800/60 px-3 py-2 text-xs text-slate-400">
+            <div className="border-t border-border p-3">
+              <div className="flex items-center gap-2 rounded-lg bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">
                 <Loader2 size={12} className="animate-spin" />
                 创建新角色…
               </div>
@@ -230,21 +238,21 @@ export default function Personas() {
         </div>
 
         {/* ── Right: editor ── */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900 flex flex-col min-h-[300px]">
+        <div className="rounded-xl border border-border bg-card flex flex-col min-h-[300px]">
           {current ? (
             <>
-              <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3">
+              <div className="flex items-center justify-between border-b border-border px-5 py-3">
                 <div className="flex items-center gap-2">
-                  <Users size={15} className="text-slate-500" />
-                  <span className="font-mono text-xs text-slate-500">{current.persona_id}</span>
-                  <span className="text-slate-700">·</span>
-                  <span className="text-sm text-slate-300">{current.display_name}</span>
+                  <Users size={15} className="text-muted-foreground" />
+                  <span className="font-mono text-xs text-muted-foreground">{current.persona_id}</span>
+                  <span className="text-muted-foreground/70">·</span>
+                  <span className="text-sm text-foreground/85">{current.display_name}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => setDeleting(current)}
-                    className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800
-                               px-2 py-1 text-xs text-slate-400 hover:bg-slate-700 hover:text-red-400"
+                    className="flex items-center gap-1 rounded-md border border-border bg-secondary
+                               px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-destructive"
                   >
                     <Trash2 size={12} />
                     删除
@@ -252,8 +260,8 @@ export default function Personas() {
                   <button
                     onClick={handleSave}
                     disabled={saving || !dirty}
-                    className="flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5
-                               text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-40"
+                    className="flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5
+                               text-xs font-medium text-primary-foreground hover:bg-primary disabled:opacity-40"
                   >
                     {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
                     保存
@@ -275,7 +283,7 @@ export default function Personas() {
                   </Field>
                   <Field label="System Prompt 字数">
                     <div className="flex items-center gap-2">
-                      <div className="flex-1 rounded-md border border-slate-800 bg-slate-800/40 px-3 py-2 text-sm text-slate-400">
+                      <div className="flex-1 rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm text-muted-foreground">
                         {draft.agents_md.length} 字符
                       </div>
                     </div>
@@ -356,13 +364,13 @@ export default function Personas() {
                       setDraft((d) => ({ ...d, reply_probability: Number(e.target.value) }));
                       markDirty();
                     }}
-                    className="w-full accent-indigo-500"
+                    className="w-full accent-primary"
                   />
                 </Field>
               </div>
             </>
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 text-slate-600">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted-foreground/70">
               {loading ? (
                 <Spinner message="加载人设…" />
               ) : (
@@ -386,7 +394,7 @@ export default function Personas() {
         body={
           deleting && inUseCount > 0 ? (
             <span>
-              该人设被 <b className="text-slate-200">{inUseCount}</b> 个账号使用，无法删除。请先将这些账号切换到其他人设。
+              该人设被 <b className="text-foreground">{inUseCount}</b> 个账号使用，无法删除。请先将这些账号切换到其他人设。
             </span>
           ) : (
             "删除后该人设的系统提示词将不可恢复。"
@@ -399,24 +407,24 @@ export default function Personas() {
       {/* Create flow — opens as a small inline form on first click */}
       {creating && (
         <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm" onClick={() => setCreating(false)} />
-          <div className="relative z-10 w-full max-w-sm rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <h3 className="mb-3 text-sm font-semibold text-slate-100">新建人设</h3>
-            <p className="mb-3 text-xs text-slate-500">
+          <div className="fixed inset-0 bg-background/70 backdrop-blur-sm" onClick={() => setCreating(false)} />
+          <div className="relative z-10 w-full max-w-sm rounded-xl border border-border bg-card p-5">
+            <h3 className="mb-3 text-sm font-semibold text-foreground">新建人设</h3>
+            <p className="mb-3 text-xs text-muted-foreground">
               会创建一个空白模板并自动切换过去，然后可在右侧填写 System Prompt。
             </p>
             <div className="flex items-center justify-end gap-2">
               <button
                 onClick={() => setCreating(false)}
-                className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-700"
+                className="rounded-lg border border-border bg-secondary px-3 py-1.5 text-sm text-foreground/85 hover:bg-muted"
               >
                 取消
               </button>
               <button
                 onClick={handleCreate}
                 disabled={createBusy}
-                className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5
-                           text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5
+                           text-sm font-medium text-primary-foreground hover:bg-primary disabled:opacity-50"
               >
                 {createBusy ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
                 创建

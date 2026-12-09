@@ -6,40 +6,20 @@ import PageHeader from "../components/PageHeader";
 
 // ── Colour mapping by log level ───────────────────────────────────────────────
 const LEVEL_STYLES: Record<LogLevel, string> = {
-  DEBUG: "text-slate-500",
-  INFO:  "text-sky-400",
-  WARN:  "text-amber-400",
-  ERROR: "text-red-400",
+  DEBUG: "text-muted-foreground",
+  INFO:  "text-info",
+  WARN:  "text-warning",
+  ERROR: "text-destructive",
 };
 
 const LEVEL_BADGE: Record<LogLevel, string> = {
-  DEBUG: "bg-slate-800 text-slate-500",
-  INFO:  "bg-sky-900/40 text-sky-400 border border-sky-800/50",
-  WARN:  "bg-amber-900/30 text-amber-400 border border-amber-700/40",
-  ERROR: "bg-red-900/30 text-red-400 border border-red-700/40",
+  DEBUG: "bg-secondary text-muted-foreground",
+  INFO:  "bg-info/40 text-info border border-info/50",
+  WARN:  "bg-warning/30 text-warning border border-warning/40",
+  ERROR: "bg-destructive/30 text-destructive border border-destructive/40",
 };
 
-// ── Generate mock log stream for offline demo ─────────────────────────────────
-const MOCK_TEMPLATES = [
-  (n: number) => ({ level: "INFO",  account_id: `acc_${String(n % 60 + 1).padStart(3,"0")}`, chat_id: `oc_${n}`, message: `在群聊 oc_${n} 中发送了消息 "${["收到了解", "好的", "稍后跟进"][n % 3]}"` }),
-  (n: number) => ({ level: "WARN",  account_id: `acc_${String(n % 60 + 1).padStart(3,"0")}`, chat_id: `oc_${n}`, message: `限流冷却中，跳过本次发送 (chat_cooldown)` }),
-  (n: number) => ({ level: "INFO",  account_id: `acc_${String(n % 60 + 1).padStart(3,"0")}`, chat_id: null,       message: `OAuth Token 刷新成功` }),
-  (n: number) => ({ level: "ERROR", account_id: `acc_${String(n % 60 + 1).padStart(3,"0")}`, chat_id: `oc_${n}`, message: `REST 请求失败 status=429, 熔断器触发 (open for 600s)` }),
-  (n: number) => ({ level: "DEBUG", account_id: null,                                          chat_id: null,       message: `LRU 驱逐空闲会话 acc_0${n % 9 + 1}:oc_${n} (空闲 918s)` }),
-  (n: number) => ({ level: "INFO",  account_id: `acc_${String(n % 60 + 1).padStart(3,"0")}`, chat_id: `oc_${n}`, message: `WS 重连成功 (尝试 ${n % 3 + 1} 次)` }),
-] as const;
-
-function genMockEntry(n: number): LogEntry {
-  const tpl = MOCK_TEMPLATES[n % MOCK_TEMPLATES.length](n);
-  return {
-    id: `mock-${n}-${Date.now()}`,
-    ts: new Date().toISOString(),
-    level: tpl.level as LogLevel,
-    account_id: tpl.account_id,
-    chat_id: tpl.chat_id,
-    message: tpl.message,
-  };
-}
+// ── 日志等级配色（语义 token） ────────────────────────────────────────────────
 
 const MAX_LOG_ENTRIES = 1_000;
 const LEVELS: LogLevel[] = ["DEBUG", "INFO", "WARN", "ERROR"];
@@ -58,6 +38,7 @@ export default function Logs() {
   const [filterLevel, setFilterLevel] = useState<LogLevel | "ALL">("ALL");
   const [filterAccount, setFilterAccount] = useState("");
   const [autoScroll, setAutoScroll] = useState(true);
+  const [streamState, setStreamState] = useState<string>("连接中…");
   const bottomRef = useRef<HTMLDivElement>(null);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
@@ -65,46 +46,25 @@ export default function Logs() {
   const push = useCallback((entry: LogEntry) => {
     if (pausedRef.current) return;
     setEntries((prev) => {
+      if (prev.some((e) => e.id === entry.id)) return prev; // REST 种子 + WS 回放会重叠
       const next = [...prev, entry];
       return next.length > MAX_LOG_ENTRIES ? next.slice(-MAX_LOG_ENTRIES) : next;
     });
   }, []);
 
-  // Initial load from REST
+  // Initial load from REST（接口返回新→旧，这里翻成旧→新，便于尾部追加 + 自动滚动）
   useEffect(() => {
     fetchRecentLogs(200)
-      .then((data) => setEntries(data))
-      .catch(() => {
-        // Backend offline → seed with 40 mock entries
-        const seed = Array.from({ length: 40 }, (_, i) => genMockEntry(i));
-        setEntries(seed);
-      });
+      .then((data) => setEntries([...data].reverse()))
+      .catch((err) => setStreamState(err instanceof Error ? err.message : "日志加载失败"));
   }, []);
 
-  // WebSocket stream, fall back to mock interval
+  // 实时流：断开就明说，绝不伪造日志
   useEffect(() => {
-    let counter = 50;
-    let cleanup: (() => void) | null = null;
-    let interval: ReturnType<typeof setInterval> | null = null;
-
-    try {
-      cleanup = subscribeToLogs(push, () => {
-        // WS error → start mock interval
-        cleanup?.();
-        interval = setInterval(() => {
-          push(genMockEntry(counter++));
-        }, 1_800);
-      });
-    } catch {
-      interval = setInterval(() => {
-        push(genMockEntry(counter++));
-      }, 1_800);
-    }
-
-    return () => {
-      cleanup?.();
-      if (interval) clearInterval(interval);
-    };
+    const cleanup = subscribeToLogs(push, (state) => {
+      setStreamState(state === "open" ? "live" : "断线（后端 WS 未连接）");
+    });
+    return cleanup;
   }, [push]);
 
   // Auto-scroll
@@ -129,12 +89,26 @@ export default function Logs() {
         subtitle={`显示 ${visible.length} 条 / 共 ${entries.length} 条`}
         actions={
           <div className="flex items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${
+                streamState === "live"
+                  ? "border-success/40 bg-success/10 text-success"
+                  : "border-warning/40 bg-warning/10 text-warning"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  streamState === "live" ? "bg-success animate-pulse" : "bg-warning"
+                }`}
+              />
+              {streamState === "live" ? "实时通道" : streamState}
+            </span>
             {/* Level filter */}
             <select
               value={filterLevel}
               onChange={(e) => setFilterLevel(e.target.value as LogLevel | "ALL")}
-              className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm
-                         text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-lg border border-border bg-secondary px-3 py-1.5 text-sm
+                         text-foreground/85 focus:outline-none focus:ring-2 focus:ring-ring"
             >
               <option value="ALL">全部级别</option>
               {LEVELS.map((l) => (
@@ -148,9 +122,9 @@ export default function Logs() {
               placeholder="账号 ID 筛选…"
               value={filterAccount}
               onChange={(e) => setFilterAccount(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm
-                         text-slate-200 placeholder-slate-500 focus:outline-none
-                         focus:ring-2 focus:ring-indigo-500 w-40"
+              className="rounded-lg border border-border bg-secondary px-3 py-1.5 text-sm
+                         text-foreground placeholder:text-muted-foreground focus:outline-none
+                         focus:ring-2 focus:ring-ring w-40"
             />
 
             {/* Auto-scroll toggle */}
@@ -159,8 +133,8 @@ export default function Logs() {
               title={autoScroll ? "关闭自动滚动" : "开启自动滚动"}
               className={`rounded-lg border px-3 py-1.5 text-sm transition-colors
                 ${autoScroll
-                  ? "border-indigo-700 bg-indigo-900/30 text-indigo-400"
-                  : "border-slate-700 bg-slate-800 text-slate-400"}`}
+                  ? "border-primary bg-primary/30 text-primary"
+                  : "border-border bg-secondary text-muted-foreground"}`}
             >
               <ArrowDownToLine size={14} />
             </button>
@@ -170,8 +144,8 @@ export default function Logs() {
               onClick={() => setPaused((v) => !v)}
               className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition-colors
                 ${paused
-                  ? "border-amber-700/60 bg-amber-900/20 text-amber-400"
-                  : "border-slate-700 bg-slate-800 text-slate-400 hover:bg-slate-700"}`}
+                  ? "border-warning/60 bg-warning/20 text-warning"
+                  : "border-border bg-secondary text-muted-foreground hover:bg-muted"}`}
             >
               {paused ? <Play size={13} /> : <Pause size={13} />}
               {paused ? "继续" : "暂停"}
@@ -180,8 +154,8 @@ export default function Logs() {
             {/* Clear */}
             <button
               onClick={clear}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-700
-                         bg-slate-800 px-3 py-1.5 text-sm text-slate-400 hover:bg-slate-700"
+              className="flex items-center gap-1.5 rounded-lg border border-border
+                         bg-secondary px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted"
             >
               <Trash2 size={13} />
               清空
@@ -192,7 +166,7 @@ export default function Logs() {
 
       {/* ── Log console ── */}
       <div
-        className="flex-1 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950
+        className="flex-1 overflow-y-auto rounded-xl border border-border bg-background
                    font-mono text-xs"
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -201,7 +175,7 @@ export default function Logs() {
         }}
       >
         {visible.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-slate-600">
+          <div className="flex h-full items-center justify-center text-muted-foreground/70">
             暂无日志…
           </div>
         ) : (
@@ -210,27 +184,27 @@ export default function Logs() {
               {visible.map((entry) => (
                 <tr
                   key={entry.id}
-                  className="group border-b border-slate-900 hover:bg-slate-900/60"
+                  className="group border-b border-border hover:bg-card/60"
                 >
                   {/* Timestamp */}
-                  <td className="whitespace-nowrap px-4 py-1.5 text-slate-600 select-none w-24">
+                  <td className="whitespace-nowrap px-4 py-1.5 text-muted-foreground/70 select-none w-24">
                     {formatTs(entry.ts)}
                   </td>
 
                   {/* Level badge */}
                   <td className="px-2 py-1.5 w-16">
-                    <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${LEVEL_BADGE[entry.level]}`}>
+                    <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-semibold uppercase ${LEVEL_BADGE[entry.level]}`}>
                       {entry.level}
                     </span>
                   </td>
 
                   {/* Account ID */}
-                  <td className="whitespace-nowrap px-2 py-1.5 text-indigo-400 w-32">
-                    {entry.account_id ?? <span className="text-slate-700">—</span>}
+                  <td className="whitespace-nowrap px-2 py-1.5 text-primary w-32">
+                    {entry.account_id ?? <span className="text-muted-foreground/70">—</span>}
                   </td>
 
                   {/* Chat ID */}
-                  <td className="whitespace-nowrap px-2 py-1.5 text-slate-600 w-28">
+                  <td className="whitespace-nowrap px-2 py-1.5 text-muted-foreground/70 w-28">
                     {entry.chat_id ?? "—"}
                   </td>
 
@@ -247,7 +221,7 @@ export default function Logs() {
       </div>
 
       {paused && (
-        <div className="mt-2 text-center text-xs text-amber-500 animate-pulse">
+        <div className="mt-2 text-center text-xs text-warning animate-pulse">
           ⏸ 日志流已暂停，新条目不再写入
         </div>
       )}

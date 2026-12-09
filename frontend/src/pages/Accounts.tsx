@@ -4,8 +4,9 @@ import {
 } from "lucide-react";
 import {
   createAccount, deleteAccount, fetchAccounts, fetchPersonas, fetchProxies,
-  toggleAccount, updateAccount,
+  reportError, toggleAccount, updateAccount,
 } from "../api/client";
+import { toast } from "sonner";
 import type { Account, AccountPayload, Persona, Proxy } from "../types";
 import PageHeader from "../components/PageHeader";
 import StatusBadge from "../components/StatusBadge";
@@ -34,7 +35,6 @@ export default function Accounts() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const [acc, per, prox] = await Promise.all([
         fetchAccounts(),
@@ -44,9 +44,9 @@ export default function Accounts() {
       setAccounts(acc);
       setPersonas(per);
       setProxies(prox);
-    } catch {
-      setAccounts([]);
-      setError("无法连接后端，显示模拟数据");
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "账号列表加载失败");
     } finally {
       setLoading(false);
     }
@@ -74,11 +74,15 @@ export default function Accounts() {
           enabled: payload.enabled,
         });
         setAccounts((prev) => prev.map((a) => (a.account_id === updated.account_id ? updated : a)));
+        toast.success(`已保存 ${updated.account_id}`);
       } else {
         const created = await createAccount(payload);
         setAccounts((prev) => [created, ...prev]);
+        toast.success(`已新增账号 ${created.account_id}`);
       }
       setFormOpen(false);
+    } catch (err) {
+      reportError(err);
     } finally {
       setFormBusy(false);
     }
@@ -90,9 +94,10 @@ export default function Accounts() {
     try {
       await deleteAccount(deleting.account_id);
       setAccounts((prev) => prev.filter((a) => a.account_id !== deleting.account_id));
+      toast.success(`已删除 ${deleting.account_id}`);
       setDeleting(null);
-    } catch {
-      /* toast already shown */
+    } catch (err) {
+      reportError(err);
     } finally {
       setDeleteBusy(false);
     }
@@ -100,7 +105,6 @@ export default function Accounts() {
 
   const handleToggle = async (acc: Account) => {
     setBusyId(acc.account_id);
-    // Optimistic flip
     const next = !acc.enabled;
     setAccounts((prev) =>
       prev.map((a) =>
@@ -112,8 +116,17 @@ export default function Accounts() {
     try {
       const updated = await toggleAccount(acc.account_id, next);
       setAccounts((prev) => prev.map((a) => (a.account_id === updated.account_id ? updated : a)));
-    } catch {
-      // Keep optimistic state; toast will have surfaced the failure
+      toast.success(`${updated.account_id} 已${next ? "启用" : "停用"}`);
+    } catch (err) {
+      // 失败必须回滚乐观更新，否则界面会撒谎
+      setAccounts((prev) =>
+        prev.map((a) =>
+          a.account_id === acc.account_id
+            ? { ...a, enabled: acc.enabled, status: acc.status }
+            : a
+        )
+      );
+      reportError(err);
     } finally {
       setBusyId(null);
     }
@@ -146,16 +159,16 @@ export default function Accounts() {
             <button
               onClick={load}
               disabled={loading}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800
-                         px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-700 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg border border-border bg-secondary
+                         px-3 py-1.5 text-sm text-foreground/85 hover:bg-muted disabled:opacity-50"
             >
               <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
               刷新
             </button>
             <button
               onClick={openCreate}
-              className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5
-                         text-sm font-medium text-white hover:bg-indigo-500"
+              className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5
+                         text-sm font-medium text-primary-foreground hover:bg-primary"
             >
               <Plus size={14} />
               新增账号
@@ -165,22 +178,22 @@ export default function Accounts() {
       />
 
       {error && (
-        <div className="mb-4 rounded-lg border border-amber-800/50 bg-amber-900/20 px-4 py-3 text-sm text-amber-400">
+        <div className="mb-4 rounded-lg border border-warning/50 bg-warning/20 px-4 py-3 text-sm text-warning">
           {error}
         </div>
       )}
 
       {/* ── Search bar ── */}
       <div className="relative mb-4">
-        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <input
           type="text"
           placeholder="搜索账号 ID、代理、人设、用户 ID…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-lg border border-slate-700 bg-slate-800/60 py-2 pl-9 pr-4
-                     text-sm text-slate-200 placeholder-slate-500 focus:outline-none
-                     focus:ring-2 focus:ring-indigo-500"
+          className="w-full rounded-lg border border-border bg-secondary/60 py-2 pl-9 pr-4
+                     text-sm text-foreground placeholder:text-muted-foreground focus:outline-none
+                     focus:ring-2 focus:ring-ring"
         />
       </div>
 
@@ -190,10 +203,10 @@ export default function Accounts() {
           <Spinner message="加载账号列表…" />
         </div>
       ) : (
-        <div className="flex-1 overflow-auto rounded-xl border border-slate-800">
+        <div className="flex-1 overflow-auto rounded-xl border border-border">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-800 bg-slate-900 text-left text-xs uppercase tracking-wide text-slate-500">
+              <tr className="border-b border-border bg-card text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="px-4 py-3">账号</th>
                 <th className="px-4 py-3">平台</th>
                 <th className="px-4 py-3">代理 / 人设</th>
@@ -203,23 +216,23 @@ export default function Accounts() {
                 <th className="px-4 py-3 text-right">操作</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody className="divide-y divide-border/70">
               {filtered.map((acc) => {
                 const isBusy = busyId === acc.account_id;
                 return (
                   <tr
                     key={acc.account_id}
-                    className={`bg-slate-900 transition-colors hover:bg-slate-800/60
+                    className={`bg-card transition-colors hover:bg-secondary/60
                                  ${!acc.enabled ? "opacity-60" : ""}`}
                   >
                     <td className="px-4 py-3">
-                      <div className="font-mono text-indigo-300">{acc.account_id}</div>
-                      <div className="mt-0.5 font-mono text-[11px] text-slate-600">{acc.user_open_id}</div>
+                      <div className="font-mono text-primary">{acc.account_id}</div>
+                      <div className="mt-0.5 font-mono text-xs text-muted-foreground/70">{acc.user_open_id}</div>
                     </td>
 
                     <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-1 rounded-md border border-slate-700
-                                       bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-300">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-border
+                                       bg-secondary px-2 py-0.5 text-xs font-medium text-foreground/85">
                         <Globe2 size={11} />
                         {acc.region === "feishu" ? "飞书" : "Lark"}
                       </span>
@@ -227,10 +240,10 @@ export default function Accounts() {
 
                     <td className="px-4 py-3">
                       <div className="flex flex-col gap-1">
-                        <span className="font-mono text-xs text-slate-400">
-                          {acc.proxy_id ? acc.proxy_ip : <span className="text-slate-600">无代理</span>}
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {acc.proxy_id ? acc.proxy_ip : <span className="text-muted-foreground/70">无代理</span>}
                         </span>
-                        <span className="text-xs text-slate-500">{personaLabel(acc.persona_id)}</span>
+                        <span className="text-xs text-muted-foreground">{personaLabel(acc.persona_id)}</span>
                       </div>
                     </td>
 
@@ -238,7 +251,7 @@ export default function Accounts() {
                       <StatusBadge status={acc.status} />
                     </td>
 
-                    <td className="px-4 py-3 text-center tabular-nums text-slate-400">
+                    <td className="px-4 py-3 text-center tabular-nums text-muted-foreground">
                       {acc.active_sessions}
                     </td>
 
@@ -257,8 +270,8 @@ export default function Accounts() {
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           onClick={() => openEdit(acc)}
-                          className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800
-                                     px-2 py-1 text-xs text-slate-300 hover:bg-slate-700"
+                          className="flex items-center gap-1 rounded-md border border-border bg-secondary
+                                     px-2 py-1 text-xs text-foreground/85 hover:bg-muted"
                           title="编辑"
                         >
                           <Pencil size={11} />
@@ -266,8 +279,8 @@ export default function Accounts() {
                         </button>
                         <button
                           onClick={() => setDeleting(acc)}
-                          className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800
-                                     px-2 py-1 text-xs text-slate-400 hover:bg-slate-700 hover:text-red-400"
+                          className="flex items-center gap-1 rounded-md border border-border bg-secondary
+                                     px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-destructive"
                           title="删除"
                         >
                           <Trash2 size={11} />
@@ -281,7 +294,7 @@ export default function Accounts() {
 
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-sm text-slate-600">
+                  <td colSpan={7} className="py-16 text-center text-sm text-muted-foreground/70">
                     {accounts.length === 0 ? "账号矩阵为空" : "未找到匹配的账号"}
                   </td>
                 </tr>
