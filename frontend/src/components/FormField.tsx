@@ -4,13 +4,15 @@ import {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
+import { cn } from "../lib/utils";
 
-// ─── Shared form control styling for the console ───────────────────────────
+// ─── 表单控件统一样式（供 5 个页面与两个弹窗复用） ─────────────────────────
 
 export const inputCls =
-  "w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm " +
-  "text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 " +
-  "focus:ring-indigo-500 disabled:opacity-40";
+  "w-full rounded-md border border-input bg-secondary px-3 py-2 text-sm " +
+  "text-foreground placeholder:text-muted-foreground transition-colors " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring " +
+  "disabled:cursor-not-allowed disabled:opacity-40";
 
 export function Field({
   label,
@@ -25,14 +27,14 @@ export function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-medium text-slate-400">
+      <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
         {label}
       </span>
       {children}
       {error ? (
-        <span className="mt-1 block text-xs text-red-400">{error}</span>
+        <span className="mt-1 block text-xs text-destructive">{error}</span>
       ) : hint ? (
-        <span className="mt-1 block text-xs text-slate-600">{hint}</span>
+        <span className="mt-1 block text-xs text-muted-foreground/70">{hint}</span>
       ) : null}
     </label>
   );
@@ -46,7 +48,7 @@ export function TextInput({
   return (
     <input
       {...rest}
-      className={`${inputCls} ${invalid ? "border-red-700" : ""} ${className ?? ""}`}
+      className={cn(inputCls, invalid && "border-destructive focus-visible:ring-destructive", className)}
     />
   );
 }
@@ -59,7 +61,7 @@ export function SelectInput({
   return (
     <select
       {...rest}
-      className={`${inputCls} cursor-pointer ${invalid ? "border-red-700" : ""} ${className ?? ""}`}
+      className={cn(inputCls, "cursor-pointer", invalid && "border-destructive", className)}
     />
   );
 }
@@ -71,7 +73,7 @@ export function TextArea({
   return (
     <textarea
       {...rest}
-      className={`${inputCls} font-mono leading-relaxed ${className ?? ""}`}
+      className={cn(inputCls, "font-mono leading-relaxed", className)}
     />
   );
 }

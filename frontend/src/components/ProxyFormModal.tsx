@@ -91,16 +91,16 @@ export default function ProxyFormModal({
         <>
           <button
             onClick={onClose}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5
-                       text-sm text-slate-300 hover:bg-slate-700"
+            className="rounded-lg border border-border bg-secondary px-3 py-1.5
+                       text-sm text-foreground/85 hover:bg-muted"
           >
             取消
           </button>
           <button
             onClick={handleSave}
             disabled={busy}
-            className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5
-                       text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5
+                       text-sm font-medium text-primary-foreground hover:bg-primary disabled:opacity-50"
           >
             {busy && <Loader2 size={14} className="animate-spin" />}
             {editing ? "保存修改" : "创建代理"}

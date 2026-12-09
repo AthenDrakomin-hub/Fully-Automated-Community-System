@@ -1,6 +1,16 @@
 import { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
-import Modal from "./Modal";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "./ui/alert-dialog";
+import { Spinner } from "./ui/spinner";
 
 interface Props {
   open: boolean;
@@ -14,6 +24,10 @@ interface Props {
   onCancel: () => void;
 }
 
+/**
+ * 破坏性操作二次确认。底层 Radix AlertDialog：
+ * 强制显式选择，点遮罩/Esc 不会误确认。
+ */
 export default function ConfirmDialog({
   open,
   title,
@@ -26,44 +40,32 @@ export default function ConfirmDialog({
   onCancel,
 }: Props) {
   return (
-    <Modal
-      open={open}
-      title={title}
-      onClose={onCancel}
-      footer={
-        <>
-          <button
-            onClick={onCancel}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5
-                       text-sm text-slate-300 hover:bg-slate-700"
-          >
-            {cancelLabel}
-          </button>
-          <button
-            onClick={onConfirm}
+    <AlertDialog open={open} onOpenChange={(v) => !v && onCancel()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="flex items-center gap-2">
+            {danger && <AlertTriangle size={18} className="text-destructive" />}
+            {title}
+          </AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="text-sm text-muted-foreground">{body}</div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogAction
+            variant={danger ? "destructive" : "default"}
             disabled={busy}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium
-                       transition-colors disabled:opacity-50
-                       ${
-                         danger
-                           ? "bg-red-600 text-white hover:bg-red-500"
-                           : "bg-indigo-600 text-white hover:bg-indigo-500"
-                       }`}
+            onClick={(e) => {
+              e.preventDefault();
+              onConfirm();
+            }}
           >
-            {busy && (
-              <span className="h-3 w-3 rounded-full border border-white/40 border-t-white animate-spin" />
-            )}
+            {busy && <Spinner className="mr-1 h-3 w-3" />}
             {confirmLabel}
-          </button>
-        </>
-      }
-    >
-      <div className="flex gap-3">
-        {danger && (
-          <AlertTriangle size={20} className="shrink-0 text-red-400 mt-0.5" />
-        )}
-        <div className="text-sm text-slate-400">{body}</div>
-      </div>
-    </Modal>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

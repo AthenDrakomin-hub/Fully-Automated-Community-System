@@ -1,5 +1,13 @@
-import { ReactNode, useEffect } from "react";
-import { X } from "lucide-react";
+import { ReactNode } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "./ui/dialog";
+import { cn } from "../lib/utils";
 
 interface Props {
   open: boolean;
@@ -11,6 +19,10 @@ interface Props {
   widthClass?: string;
 }
 
+/**
+ * 控制台统一弹窗。底层换成 Radix Dialog：
+ * 自带焦点陷阱、滚动锁定、Esc 关闭、aria-modal、动画。
+ */
 export default function Modal({
   open,
   title,
@@ -20,54 +32,18 @@ export default function Modal({
   footer,
   widthClass = "max-w-lg",
 }: Props) {
-  // Close on Escape
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto p-4 sm:p-8">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm"
-        onClick={onClose}
-      />
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className={cn("max-h-[90vh] overflow-y-auto", widthClass)}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          {subtitle && <DialogDescription>{subtitle}</DialogDescription>}
+        </DialogHeader>
 
-      {/* Panel */}
-      <div
-        className={`relative z-10 w-full ${widthClass} rounded-xl border border-slate-800 bg-slate-900 shadow-2xl`}
-        role="dialog"
-        aria-modal="true"
-      >
-        <div className="flex items-start justify-between border-b border-slate-800 px-5 py-4">
-          <div>
-            <h2 className="text-base font-semibold text-slate-100">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
-          </div>
-          <button
-            onClick={onClose}
-            className="rounded-md p-1 text-slate-500 hover:bg-slate-800 hover:text-slate-300"
-            aria-label="关闭"
-          >
-            <X size={18} />
-          </button>
-        </div>
+        <div>{children}</div>
 
-        <div className="px-5 py-4">{children}</div>
-
-        {footer && (
-          <div className="flex items-center justify-end gap-2 border-t border-slate-800 px-5 py-4">
-            {footer}
-          </div>
-        )}
-      </div>
-    </div>
+        {footer && <DialogFooter>{footer}</DialogFooter>}
+      </DialogContent>
+    </Dialog>
   );
 }

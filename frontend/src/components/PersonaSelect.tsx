@@ -11,9 +11,9 @@ export default function PersonaSelect({ options, value, onChange, disabled }: Pr
       disabled={disabled}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5
-                 text-sm text-slate-200 focus:outline-none focus:ring-2
-                 focus:ring-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed"
+      className="rounded-md border border-border bg-secondary px-2.5 py-1.5
+                 text-sm text-foreground focus:outline-none focus:ring-2
+                 focus:ring-ring disabled:opacity-40 disabled:cursor-not-allowed"
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>

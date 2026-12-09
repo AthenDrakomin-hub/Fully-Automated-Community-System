@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import Modal from "./Modal";
 import { Field, TextInput, SelectInput } from "./FormField";
 import { Loader2 } from "lucide-react";
@@ -86,16 +86,16 @@ export default function AccountFormModal({
         <>
           <button
             onClick={onClose}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5
-                       text-sm text-slate-300 hover:bg-slate-700"
+            className="rounded-lg border border-border bg-secondary px-3 py-1.5
+                       text-sm text-foreground/85 hover:bg-muted"
           >
             取消
           </button>
           <button
             onClick={handleSave}
             disabled={busy}
-            className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5
-                       text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5
+                       text-sm font-medium text-primary-foreground hover:bg-primary disabled:opacity-50"
           >
             {busy && <Loader2 size={14} className="animate-spin" />}
             {editing ? "保存修改" : "创建账号"}
@@ -169,16 +169,16 @@ export default function AccountFormModal({
           </Field>
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-800 bg-slate-800/40 px-3 py-2.5">
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-secondary/40 px-3 py-2.5">
           <input
             type="checkbox"
             checked={!!form.enabled}
             onChange={(e) => set("enabled", e.target.checked)}
-            className="h-4 w-4 rounded border-slate-600 bg-slate-900 accent-indigo-500"
+            className="h-4 w-4 rounded border-border bg-card accent-primary"
           />
-          <span className="text-sm text-slate-300">
+          <span className="text-sm text-foreground/85">
             创建后立即启用该账号
-            <span className="ml-1 text-xs text-slate-500">
+            <span className="ml-1 text-xs text-muted-foreground">
               （可随时在列表中启停）
             </span>
           </span>

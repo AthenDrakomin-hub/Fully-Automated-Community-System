@@ -71,10 +71,10 @@ function mdToHtml(src: string): string {
 
 function inline(s: string): string {
   return s
-    .replace(/`([^`]+)`/g, "<code class='rounded bg-slate-800 px-1 text-indigo-300'>$1</code>")
-    .replace(/\*\*([^*]+)\*\*/g, "<strong class='text-slate-100'>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code class='rounded bg-secondary px-1 text-primary'>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong class='text-foreground'>$1</strong>")
     .replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>")
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "<a class='text-indigo-400 underline'>$1</a>");
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "<a class='text-primary underline'>$1</a>");
 }
 
 // ── Component ───────────────────────────────────────────────────────────────
@@ -101,9 +101,9 @@ export default function MarkdownEditor({
     <div>
       {/* Toolbar */}
       <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-1 text-xs text-slate-500">
+        <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <span className="font-mono">Markdown</span>
-          <span className="mx-1 text-slate-700">·</span>
+          <span className="mx-1 text-muted-foreground/70">·</span>
           <span>支持 #标题 / **加粗** / `代码` / -列表 / [链接](url)</span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -112,8 +112,8 @@ export default function MarkdownEditor({
             onClick={() => setShowHtml((v) => !v)}
             className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors
                        ${showHtml
-                         ? "border-indigo-700 bg-indigo-900/30 text-indigo-400"
-                         : "border-slate-700 bg-slate-800 text-slate-400 hover:bg-slate-700"}`}
+                         ? "border-primary bg-primary/30 text-primary"
+                         : "border-border bg-secondary text-muted-foreground hover:bg-muted"}`}
             title="查看原始 HTML 输出"
           >
             <Code size={12} />
@@ -122,8 +122,8 @@ export default function MarkdownEditor({
           <button
             type="button"
             onClick={() => setMode((m) => (m === "edit" ? "preview" : "edit"))}
-            className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800
-                       px-2 py-1 text-xs text-slate-300 hover:bg-slate-700"
+            className="flex items-center gap-1 rounded-md border border-border bg-secondary
+                       px-2 py-1 text-xs text-foreground/85 hover:bg-muted"
           >
             {mode === "edit" ? (
               <>
@@ -141,7 +141,7 @@ export default function MarkdownEditor({
       </div>
 
       {showHtml && (
-        <pre className="mb-3 max-h-40 overflow-auto rounded-md border border-slate-800 bg-slate-950 p-3 text-[11px] text-emerald-300">
+        <pre className="mb-3 max-h-40 overflow-auto rounded-md border border-border bg-background p-3 text-xs text-success">
           {mdToHtml(value)}
         </pre>
       )}
@@ -157,10 +157,10 @@ export default function MarkdownEditor({
         />
       ) : (
         <div
-          className={`max-h-96 overflow-y-auto rounded-md border border-slate-800 bg-slate-950
-                       px-4 py-3 text-sm text-slate-300
-                       [&_h2]:mt-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-slate-100
-                       [&_h3]:mt-2 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-slate-200
+          className={`max-h-96 overflow-y-auto rounded-md border border-border bg-background
+                       px-4 py-3 text-sm text-foreground/85
+                       [&_h2]:mt-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-foreground
+                       [&_h3]:mt-2 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-foreground
                        [&_p]:my-1.5
                        [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5
                        [&_li]:my-0.5`}
@@ -168,7 +168,7 @@ export default function MarkdownEditor({
           {html ? (
             <div dangerouslySetInnerHTML={{ __html: html }} />
           ) : (
-            <p className="text-slate-600">（空内容）</p>
+            <p className="text-muted-foreground/70">（空内容）</p>
           )}
         </div>
       )}
